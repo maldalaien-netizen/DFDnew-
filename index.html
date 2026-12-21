@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DFD Builder: Learn Data Flow Diagrams</title>
+<meta name="claude:search" content="Interactive Data Flow Diagram (DFD) practice tool. Students choose a system scenario, drag entities, processes and data stores onto a canvas, draw labelled data flows, and get instant feedback with corrections. Like a drag and drop diagram quiz.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#1f2430;--mut:#5b6475;--card:#f4f6fa;--bd:#d0d6e2;--e:#e7eaf0;--p:#cfe3fa;--d:#fff1c2;--ok:#1a8a4a;--bad:#d03a3a;--ac:#1f5fa8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181f;--fg:#e8eaf0;--mut:#9aa3b5;--card:#1e222b;--bd:#323846;--e:#3a4152;--p:#244466;--d:#5a4a1a;--ok:#4cc27c;--bad:#ff7b7b;--ac:#6fb0f5}}
+:root[data-theme="dark"]{--bg:#15181f;--fg:#e8eaf0;--mut:#9aa3b5;--card:#1e222b;--bd:#323846;--e:#3a4152;--p:#244466;--d:#5a4a1a;--ok:#4cc27c;--bad:#ff7b7b;--ac:#6fb0f5}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 "Segoe UI",Arial,sans-serif;padding:0 14px 40px}
+main{max-width:1000px;margin:auto}h1{font-size:1.35rem;margin:16px 0 4px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+button,select{font:inherit;padding:6px 12px;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:8px;cursor:pointer}
+button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin:8px 0}
+#pal{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:5px 10px;border:2px solid var(--bd);border-radius:8px;cursor:grab;font-size:.9rem;user-select:none}
+.chip.e{background:var(--e)}.chip.p{background:var(--p);border-radius:20px}.chip.d{background:var(--d)}.chip.x{opacity:.35;cursor:default}
+#cv{border:1px solid var(--bd);border-radius:10px;background:var(--bg);touch-action:none;width:100%;height:auto;display:block}
+#fb.ok{border-color:var(--ok)}#fb.bad{border-color:var(--bad)}#fb ul{margin:4px 0;padding-left:20px}
+.chip.s{background:var(--card)}.chip.sel{border-color:var(--ac);background:var(--p)}
+.mut{color:var(--mut);font-size:.88rem}
+</style>
+</head>
+<body><main>
+<h1>DFD Builder</h1>
+<div class="mut">Pick a system, drag the shapes onto the canvas, connect them with labelled data flows, then press Check.</div>
+<div class="row" id="tabs"></div>
+<div class="row"><span class="mut" style="align-self:center">Level:</span><button id="lv0">Level 0 (context)</button><button id="lv1" class="on">Level 1</button></div>
+<div class="card" id="desc"></div>
+<div class="card"><b>Shapes</b> <span class="mut">(drag onto the canvas, or tap to add)</span><div id="pal" style="margin-top:6px"></div></div>
+<div class="card"><b>Security controls</b> <span class="mut">(drag onto a flow, process or data store, or tap a control then tap a target)</span><div id="ctl" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div></div>
+<div class="row"><button id="m-move" class="on">Move</button><button id="m-flow">Draw flow</button><button id="m-erase">Erase</button>
+<button id="chk">Check my diagram</button><button id="cks">Check security</button><button id="rev">Show answer</button><button id="rst">Reset</button></div>
+<div class="mut" id="help"></div>
+<div id="wrap"><svg id="cv" viewBox="0 0 900 560"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs><g id="g"></g></svg></div>
+<div class="card" id="pick" hidden></div>
+<div class="card" id="fb">Feedback will appear here.</div>
+</main>
+<script>
+const D=[
+{n:"Library",d:"A Student borrows a book. The system checks the book is available, records the loan with a due date and issues a receipt, or sends an unavailable notice. On return it updates the book and closes the loan.",
+N:"S:e:Student|P1:p:1 Verify availability|P2:p:2 Record loan & receipt|P3:p:3 Process return|D1:d:D1 Books|D2:d:D2 Loans",
+F:"S>P1~Borrow request|D1>P1~Book status|P1>S~Unavailable notice|P1>P2~Available book + student ID|P2>D1~Status = Borrowed|P2>D2~Loan record (due date)|P2>S~Loan receipt|S>P3~Returned book|D2>P3~Loan record|P3>D1~Status = Available|P3>D2~Close loan|P3>S~Return confirmation"},
+{n:"Cinema",d:"A Customer browses movies, chooses a seat (checked against existing bookings), and pays through a Payment Gateway. On approval the seat is reserved and an e-ticket sent; a decline is reported. A daily sales report goes to the Manager.",
+N:"C:e:Customer|G:e:Payment Gateway|M:e:Cinema Manager|P1:p:1 Display movies|P2:p:2 Check seat|P3:p:3 Process payment|P4:p:4 Reserve seat & ticket|P5:p:5 Daily report|D1:d:D1 Movies|D2:d:D2 Bookings",
+F:"C>P1~Browse request|D1>P1~Movies & showtimes|P1>C~Movie list|C>P2~Chosen movie & seat|D2>P2~Reserved seats|P2>C~Seat unavailable notice|P2>P3~Available seat|C>P3~Card details|P3>G~Payment details|G>P3~Approval / decline|P3>C~Payment declined notice|P3>P4~Approved payment + seat|P4>D2~Booking record|P4>C~E-ticket|D2>P5~Day's bookings|D1>P5~Show details|P5>M~Daily sales report"},
+{n:"Clinic",d:"Patients (or the Receptionist) request appointments. The Doctor reads the history and records a diagnosis and prescription, a copy going to the Pharmacy. The invoice is calculated from the price list, sent to the patient, and the payment is receipted.",
+N:"PT:e:Patient|R:e:Receptionist|DR:e:Doctor|PH:e:Pharmacy|P1:p:1 Manage appointments|P2:p:2 Record diagnosis|P3:p:3 Send prescription|P4:p:4 Calculate invoice|P5:p:5 Process payment|D1:d:D1 Appointments|D2:d:D2 Patient records|D3:d:D3 Price list|D4:d:D4 Invoices & payments",
+F:"PT>P1~Appointment request|R>P1~Appointment request|D1>P1~Doctor schedules|P1>D1~Booked appointment|P1>PT~Appointment confirmation|P1>R~Appointment confirmation|DR>P2~Diagnosis & prescription|D2>P2~Medical history|P2>DR~Medical history|P2>D2~Diagnosis & prescription|P2>P3~Prescription|P3>PH~Prescription copy|P2>P4~Visit & medicine details|D3>P4~Prices|P4>D4~Invoice|P4>PT~Invoice|P4>P5~Invoice amount|PT>P5~Payment|P5>D4~Payment record|P5>PT~Payment receipt"},
+{n:"Restaurant",d:"A Customer orders food: it is stored, confirmed, and sent to the Kitchen. Ingredients are deducted from inventory, a purchase order goes to the Supplier at the minimum level, and delivered goods add stock. Ready orders go to a Driver; after delivery an invoice is issued.",
+N:"C:e:Customer|K:e:Kitchen|SU:e:Supplier|DV:e:Driver|P1:p:1 Receive order|P2:p:2 Manage preparation|P3:p:3 Manage inventory|P4:p:4 Assign delivery|P5:p:5 Issue invoice|D1:d:D1 Orders|D2:d:D2 Inventory",
+F:"C>P1~Food order|P1>D1~Order record|P1>C~Order confirmation|P1>P2~Order details|P1>P3~Ingredients used|P2>K~Order notification|K>P2~Status: Ready|P2>D1~Status = Ready|P3>D2~Update stock|D2>P3~Stock levels|P3>SU~Purchase order|SU>P3~Delivery note|D1>P4~Ready order & address|P4>DV~Delivery assignment|DV>P4~Delivery confirmation|P4>D1~Status = Delivered|P4>P5~Delivered order|D1>P5~Order items & prices|P5>C~Invoice"},
+{n:"E-commerce",d:"Sellers list products. Buyers search and check out; stock is checked, the Bank charges the buyer, and the order is saved. The Seller and Shipper are notified and tracking is shown to the Buyer. After receipt is confirmed the Bank pays the Seller less commission.",
+N:"B:e:Buyer|S:e:Seller|SH:e:Shipper|BK:e:Bank|P1:p:1 Manage products|P2:p:2 Search & order|P3:p:3 Process payment|P4:p:4 Fulfil & track|P5:p:5 Settle payments|D1:d:D1 Products|D2:d:D2 Orders|D3:d:D3 Transactions",
+F:"S>P1~Product details|P1>D1~Product records|B>P2~Search & checkout|D1>P2~Products & stock|P2>B~Search results|P2>P3~Checked order|P3>BK~Charge request|BK>P3~Approval / decline|P3>B~Order confirmation|P3>D2~Paid order|P3>D1~Stock update|P3>D3~Payment record|D2>P4~Paid order|P4>S~Packing notice|P4>SH~Pickup notice|SH>P4~Tracking updates|P4>B~Tracking status|B>P5~Receipt confirmation|D2>P5~Order & amount|P5>D3~Commission record|P5>BK~Seller payout instruction"}];
+const $=s=>document.querySelector(s),svg=$('#cv'),G=$('#g');
+let cur,nodes=[],key=[],placed={},flows=[],mode='move',drag=null,rub=null,pend=null,lv=1,ctls=[],sel=null,ci=0;
+const Z0=[{P:'Library System',F:'S>P0~Borrow request|S>P0~Returned book|P0>S~Loan receipt|P0>S~Unavailable notice|P0>S~Return confirmation'},
+{P:'Cinema Booking System',F:'C>P0~Browse request|C>P0~Movie, seat & card details|P0>C~Movie list & showtimes|P0>C~E-ticket|P0>C~Seat / payment notice|P0>G~Payment details|G>P0~Approval / decline|P0>M~Daily sales report'},
+{P:'Clinic System',F:'PT>P0~Appointment request|R>P0~Appointment request|P0>PT~Appointment confirmation|P0>R~Appointment confirmation|DR>P0~Diagnosis & prescription|P0>DR~Medical history|P0>PH~Prescription copy|P0>PT~Invoice|PT>P0~Payment|P0>PT~Payment receipt'},
+{P:'Order Management System',F:'C>P0~Food order|P0>C~Order confirmation|P0>C~Invoice|P0>K~Order notification|K>P0~Status: Ready|P0>SU~Purchase order|SU>P0~Delivery note|P0>DV~Delivery assignment|DV>P0~Delivery confirmation'},
+{P:'E-commerce Platform',F:'S>P0~Product details|P0>S~Packing notice|B>P0~Search & checkout|B>P0~Receipt confirmation|P0>B~Search results|P0>B~Order confirmation|P0>B~Tracking status|P0>BK~Charge request|BK>P0~Approval / decline|P0>BK~Seller payout instruction|P0>SH~Pickup notice|SH>P0~Tracking updates'}];
+const P=s=>s.split('|').map(x=>{const[i,k,...r]=x.split(':');return{id:i,k,t:r.join(':')}});
+const F=s=>s.split('|').map(x=>{const[a,l]=x.split('~'),[p,q]=a.split('>');return{x:p,y:q,l}});
+const nm=i=>nodes.find(n=>n.id==i).t,kd=i=>nodes.find(n=>n.id==i).k;
+const cnt={};
+function slot(k){if(k=='p'&&lv==0)return{x:450,y:280};const i=Object.keys(placed).filter(x=>kd(x)==k).length;
+ return k=='e'?{x:i%2?830:70,y:80+Math.floor(i/2)*150}:k=='p'?{x:250+(i%3)*200,y:90+Math.floor(i/3)*170}:{x:250+i*170,y:520}}
+function place(id,pt){placed[id]=pt||slot(kd(id));draw();pal()}
+function load(i){cur=D[i];ci=i;nodes=P(cur.N);key=F(cur.F);if(lv==0){nodes=nodes.filter(n=>n.k=='e');nodes.push({id:'P0',k:'p',t:'0 '+Z0[i].P});key=F(Z0[i].F)}placed={};flows=[];ctls=[];sel=null;pend=null;$('#pick').hidden=true;ctlPal();
+ $('#desc').innerHTML='<b>'+cur.n+'</b><br>'+cur.d;
+ document.querySelectorAll('#tabs button').forEach((b,j)=>b.classList.toggle('on',j==i));
+ fb('Place all '+nodes.length+' shapes, then connect them with '+key.length+' data flows.','');pal();draw()}
+function pal(){$('#pal').innerHTML='';nodes.forEach(n=>{const c=document.createElement('div');c.className='chip '+n.k+(placed[n.id]?' x':'');c.textContent=n.t;
+ if(!placed[n.id]){c.draggable=true;c.ondragstart=e=>e.dataTransfer.setData('text',n.id);c.onclick=()=>place(n.id)}$('#pal').append(c)})}
+$('#wrap').ondragover=e=>e.preventDefault();
+$('#wrap').ondrop=e=>{e.preventDefault();const id=e.dataTransfer.getData('text');
+ if(CT[id]){const t=document.elementFromPoint(e.clientX,e.clientY),n=t&&t.closest('[data-id]'),f=t&&t.closest('[data-f]');if(n)attach(id,'n:'+n.dataset.id);else if(f)attach(id,'f:'+fk(flows[+f.dataset.f]));else fb('Drop the control directly on a flow arrow, a process or a data store.','bad');return}
+ if(id&&!placed[id])place(id,pt(e))};
+function pt(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const r=p.matrixTransform(svg.getScreenCTM().inverse());return{x:Math.max(60,Math.min(840,r.x)),y:Math.max(30,Math.min(530,r.y))}}
+function edge(id,dx,dy){const k=kd(id),a=Math.hypot(dx,dy)||1;let t;
+ if(k=='p')t=1/Math.hypot(dx/66,dy/34);else{const w=k=='e'?55:62,h=22;t=Math.min(w/Math.abs(dx||1e-6),h/Math.abs(dy||1e-6))}
+ return{x:dx*t,y:dy*t}}
+function wrap(t,n){const w=t.split(' '),L=[''];w.forEach(x=>{if((L[L.length-1]+' '+x).trim().length>n&&L[L.length-1])L.push(x);else L[L.length-1]=(L[L.length-1]+' '+x).trim()});return L}
+function draw(){ctls=ctls.filter(c=>c.g[0]=='f'?flows.some(f=>fk(f)==c.g.slice(2)):!!placed[c.g.slice(2)]);let h='';const pairs={},fp={};
+ flows.forEach((f,i)=>{const a=placed[f.x],b=placed[f.y];const k=[f.x,f.y].sort().join();pairs[k]=pairs[k]||[];pairs[k].push(i)});
+ flows.forEach((f,i)=>{const a=placed[f.x],b=placed[f.y];if(!a||!b)return;const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,k=[f.x,f.y].sort().join(),g=pairs[k],j=g.indexOf(i);
+  const off=(j-(g.length-1)/2)*50+(f.x>f.y?0:0),nx=-dy/L,ny=dx/L,cx=(a.x+b.x)/2+nx*off*1.6,cy=(a.y+b.y)/2+ny*off*1.6;
+  const s=edge(f.x,cx-a.x,cy-a.y),e=edge(f.y,cx-b.x,cy-b.y),x1=a.x+s.x,y1=a.y+s.y,x2=b.x+e.x,y2=b.y+e.y;
+  fp[fk(f)]={x:(x1+2*cx+x2)/4,y:(y1+2*cy+y2)/4+14};const col=f.s=='ok'?'var(--ok)':f.s=='bad'?'var(--bad)':'var(--mut)';
+  h+=`<g data-f="${i}" style="cursor:${mode=='erase'?'pointer':'default'}"><path d="M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}" fill="none" stroke="${col}" stroke-width="1.8" marker-end="url(#ar)"/><path d="M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}" fill="none" stroke="transparent" stroke-width="14"/>
+  <text x="${(x1+2*cx+x2)/4}" y="${(y1+2*cy+y2)/4}" font-size="11" text-anchor="middle" fill="${col}" stroke="var(--bg)" stroke-width="4" paint-order="stroke">${f.l.replace(/&/g,'&amp;')}</text></g>`});
+ nodes.forEach(n=>{const p=placed[n.id];if(!p)return;const ls=wrap(n.t.replace(/&/g,'&amp;'),n.k=='p'?14:16),ty=p.y-(ls.length-1)*7+4;
+  const shape=n.k=='p'?`<ellipse cx="${p.x}" cy="${p.y}" rx="66" ry="34" fill="var(--p)" stroke="var(--ac)" stroke-width="2"/>`:
+   n.k=='e'?`<rect x="${p.x-55}" y="${p.y-22}" width="110" height="44" fill="var(--e)" stroke="var(--mut)" stroke-width="2"/>`:
+   `<rect x="${p.x-62}" y="${p.y-22}" width="124" height="44" fill="var(--d)" stroke="#a27a00" stroke-width="2"/><line x1="${p.x-50}" y1="${p.y-22}" x2="${p.x-50}" y2="${p.y+22}" stroke="#a27a00" stroke-width="1.5"/>`;
+  h+=`<g data-id="${n.id}" style="cursor:${mode=='move'?'grab':mode=='flow'?'crosshair':'pointer'}">${shape}<text text-anchor="middle" font-size="12" fill="var(--fg)">${ls.map((l,i)=>`<tspan x="${p.x}" y="${ty+i*14}">${l}</tspan>`).join('')}</text></g>`});
+ const tot={},seen={};ctls.forEach(c=>tot[c.g]=(tot[c.g]||0)+1);
+ ctls.forEach((c,i)=>{const id=c.g.slice(2),p=c.g[0]=='f'?fp[id]:placed[id]&&{x:placed[id].x,y:placed[id].y+(kd(id)=='p'?44:34)};if(!p)return;const o=seen[c.g]=(seen[c.g]===undefined?0:seen[c.g]+1),x=p.x+(o-(tot[c.g]-1)/2)*36,col=c.s=='ok'?'var(--ok)':c.s=='bad'?'var(--bad)':'var(--ac)';
+  h+=`<g data-c="${i}" style="cursor:pointer"><rect x="${x-17}" y="${p.y-9}" width="34" height="18" rx="9" fill="var(--bg)" stroke="${col}" stroke-width="2"/><text x="${x}" y="${p.y+4}" font-size="10" font-weight="700" text-anchor="middle" fill="var(--fg)">${c.t}</text></g>`});
+ if(rub){const a=placed[rub.f];h+=`<line x1="${a.x}" y1="${a.y}" x2="${rub.x}" y2="${rub.y}" stroke="var(--ac)" stroke-dasharray="5" stroke-width="2"/>`}
+ G.innerHTML=h}
+svg.onpointerdown=e=>{const n=e.target.closest('[data-id]'),f=e.target.closest('[data-f]'),bc=e.target.closest('[data-c]');if(bc&&mode=='erase'){ctls.splice(+bc.dataset.c,1);draw();return}if(sel&&(n||f)){attach(sel,n?'n:'+n.dataset.id:'f:'+fk(flows[+f.dataset.f]));return}
+ if(mode=='erase'){if(n){const id=n.dataset.id;delete placed[id];flows=flows.filter(q=>q.x!=id&&q.y!=id);pal();draw()}else if(f){flows.splice(+f.dataset.f,1);draw()}return}
+ if(!n)return;const id=n.dataset.id;if(mode=='move')drag=id;else rub={f:id,...placed[id]}};
+svg.onpointermove=e=>{if(drag){Object.assign(placed[drag],pt(e));draw()}else if(rub){Object.assign(rub,pt(e));draw()}};
+window.onpointerup=e=>{if(drag){drag=null;return}if(!rub)return;const a=rub.f;rub=null;draw();
+ const t=document.elementFromPoint(e.clientX,e.clientY),n=t&&t.closest&&t.closest('[data-id]');if(!n||n.dataset.id==a)return;tryFlow(a,n.dataset.id)};
+function tryFlow(a,b){const ka=kd(a),kb=kd(b);let m='';
+ if(ka=='e'&&kb=='e')m='Two external entities cannot exchange data directly. In a DFD every flow must pass through a process.';
+ else if(ka+kb=='ed'||ka+kb=='de')m='An entity cannot read or write a data store directly. A process must do it.';
+ else if(ka=='d'&&kb=='d')m='Data stores cannot send data to each other. A process must move the data.';
+ if(m){fb('<b>Not allowed:</b> '+nm(a)+' → '+nm(b)+'. '+m,'bad');return}
+ pend={x:a,y:b};const labels=[...new Set(key.map(f=>f.l))].sort();
+ const p=$('#pick');p.hidden=false;p.innerHTML=`Which data travels <b>${nm(a)} → ${nm(b)}</b>? <select id="lb">${labels.map(l=>`<option>${l}</option>`).join('')}</select> <button id="okb">Add flow</button> <button id="no">Cancel</button>`;
+ $('#okb').onclick=()=>{const l=$('#lb').value;if(flows.some(f=>f.x==a&&f.y==b&&f.l==l))fb('You already added that flow.','bad');else{flows.push({x:a,y:b,l});draw()}p.hidden=true};
+ $('#no').onclick=()=>p.hidden=true}
+const fk=f=>f.x+'>'+f.y+'~'+f.l,SENS=/card|payment|charge|payout|invoice|prescription|history|diagnosis|address|student|checkout/i;
+const CT={AU:['Authentication','Verifies who is sending the data (login, ID check).'],AZ:['Access control','Limits who may read or change data (roles and permissions).'],TLS:['Encryption in transit','Protects data while it travels between the outside world and the system.'],ENC:['Encryption at rest','Protects data kept in a store if the storage is stolen.'],VAL:['Input validation','Rejects malformed or malicious input before it is processed.'],LOG:['Audit logging','Records who did what, so changes can be traced.'],BKP:['Backup','Lets stored data be restored after loss or corruption.']};
+const W={AU:'Authentication verifies an external party, so it goes on a flow coming from an entity into the system.',TLS:'Encryption in transit protects data crossing the system boundary, so it goes on flows to or from an external entity.',VAL:'Input validation belongs on a process that receives data from an external entity.',AZ:'Access control belongs on a data store, or a process that reads or writes one (stores exist only at Level 1).',ENC:'Encryption at rest protects stored data, so it goes on a data store (Level 1 only).',BKP:'Backups protect stored data, so they go on a data store (Level 1 only).',LOG:'Audit logging belongs on a process that writes records to a data store (or the single system process at Level 0).'};
+const tn=g=>{const i=g.slice(2);if(g[0]=='n')return nm(i);const q=i.split('~'),r=q[0].split('>');return nm(r[0])+' → '+nm(r[1])+' “'+q[1]+'”'};
+function ctlPal(){$('#ctl').innerHTML='';Object.entries(CT).forEach(([k,v])=>{const c=document.createElement('div');c.className='chip s'+(sel==k?' sel':'');c.textContent=k+' · '+v[0];c.title=v[1];c.draggable=true;c.ondragstart=e=>e.dataTransfer.setData('text',k);c.onclick=()=>{sel=sel==k?null:k;ctlPal();fb(sel?'<b>'+v[0]+'</b>: '+v[1]+' Now tap a flow, process or data store. Tap the control again to stop.':'Control deselected.','')};$('#ctl').append(c)})}
+function attach(c,g){if(ctls.some(q=>q.t==c&&q.g==g)){fb('That control is already there.','bad');return}ctls.push({t:c,g});draw();fb('Added <b>'+CT[c][0]+'</b> to '+tn(g)+'. Add more, then press Check security.','')}
+const touchD=id=>key.some(q=>(q.x==id&&kd(q.y)=='d')||(q.y==id&&kd(q.x)=='d')),wrD=id=>key.some(q=>q.x==id&&kd(q.y)=='d');
+function valid(c,g){const i=g.slice(2);if(g[0]=='f'){const r=i.split('~')[0].split('>');return c=='AU'?kd(r[0])=='e'&&kd(r[1])=='p':c=='TLS'?kd(r[0])=='e'||kd(r[1])=='e':false}
+ const k=kd(i);return c=='VAL'?k=='p'&&key.some(q=>q.y==i&&kd(q.x)=='e'):c=='AZ'?k=='d'||(k=='p'&&touchD(i)):c=='ENC'||c=='BKP'?k=='d':c=='LOG'?k=='p'&&(lv==0||wrD(i)):false}
+function checkSec(){if(!ctls.length){fb('Add some security controls first (build the diagram or press Show answer, then drop controls on it).','bad');return}
+ const bad=[],R=[];ctls.forEach(c=>{c.s=valid(c.t,c.g)?'ok':'bad';if(c.s=='bad')bad.push(CT[c.t][0]+' on '+tn(c.g)+': '+W[c.t])});
+ const has=(t,g)=>ctls.some(c=>c.t==t&&c.g==g&&c.s=='ok');
+ nodes.filter(n=>n.k=='e').forEach(n=>{if(!ctls.some(c=>c.t=='AU'&&c.s=='ok'&&c.g[0]=='f'&&c.g.slice(2).split('>')[0]==n.id))R.push('No authentication on data coming from '+n.t+'.')});
+ key.forEach(q=>{if((kd(q.x)=='e'||kd(q.y)=='e')&&SENS.test(q.l)&&!has('TLS','f:'+fk(q)))R.push('Sensitive flow “'+q.l+'” ('+nm(q.x)+' → '+nm(q.y)+') is not encrypted in transit.')});
+ nodes.filter(n=>n.k=='p').forEach(n=>{if(key.some(q=>q.y==n.id&&kd(q.x)=='e')&&!has('VAL','n:'+n.id))R.push(n.t+' accepts external input but does not validate it.');if((lv==0||wrD(n.id))&&!has('LOG','n:'+n.id))R.push(n.t+' changes records but has no audit log.')});
+ nodes.filter(n=>n.k=='d').forEach(n=>['ENC','BKP'].forEach(t=>{if(!has(t,'n:'+n.id))R.push(n.t+' has no '+CT[t][0].toLowerCase()+'.')}));
+ if(lv==1&&!ctls.some(c=>c.t=='AZ'&&c.s=='ok'))R.push('No access control: who may read or change the stored data?');
+ const g=ctls.filter(c=>c.s=='ok').length;let h='<b>Security: '+g+' correct control'+(g==1?'':'s')+', '+R.length+' gap'+(R.length==1?'':'s')+'.</b>';
+ if(flows.length<key.length)h+='<br><span class="mut">Your diagram has '+flows.length+' of '+key.length+' flows; controls on missing flows cannot be placed until you draw them.</span>';
+ if(bad.length)h+='<br><span style="color:var(--bad)">Misplaced:</span><ul>'+bad.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+ if(R.length)h+='<br>Still needed:<ul>'+R.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+ const done=!bad.length&&!R.length;if(done)h='<b style="color:var(--ok)">Well secured! ✔</b> Every placement is valid and no gaps remain at this level.';
+ fb(h,done?'ok':'bad');draw()}
+function setLv(v){lv=v;$('#lv0').classList.toggle('on',v==0);$('#lv1').classList.toggle('on',v==1);load(ci)}
+function fb(h,c){const f=$('#fb');f.className='card '+c;f.innerHTML=h}
+function check(){const kk=key.map(f=>f.x+'>'+f.y+'~'+f.l),o=[];let ok=0;
+ const miss=nodes.filter(n=>!placed[n.id]).map(n=>n.t);
+ flows.forEach(f=>{const n=nm(f.x),m=nm(f.y);
+  if(kk.includes(f.x+'>'+f.y+'~'+f.l)){f.s='ok';ok++}else{f.s='bad';
+   if(key.some(q=>q.x==f.x&&q.y==f.y))o.push(`${n} → ${m} “${f.l}”: the route exists, but that is not the data sent here. Re-read the scenario.`);
+   else if(key.some(q=>q.x==f.y&&q.y==f.x))o.push(`${n} → ${m} “${f.l}”: the direction is reversed. Who sends the data and who receives it?`);
+   else o.push(`${n} → ${m} “${f.l}”: nothing in the scenario sends data this way.`)}});
+ const done=new Set(flows.filter(f=>f.s=='ok').map(f=>f.x+'>'+f.y+'~'+f.l)),mp={};
+ key.filter(f=>!done.has(f.x+'>'+f.y+'~'+f.l)).forEach(f=>{const p=f.x[0]=='P'?f.x:f.y;mp[p]=(mp[p]||0)+1});
+ const iso=nodes.filter(n=>n.k=='p'&&placed[n.id]&&!flows.some(f=>f.x==n.id)||n.k=='p'&&placed[n.id]&&!flows.some(f=>f.y==n.id)).map(n=>n.t);
+ let h=`<b>Score: ${ok} / ${key.length} correct flows.</b>`;
+ if(miss.length)h+=`<br>Not yet placed: ${miss.join(', ')}.`;
+ if(o.length)h+='<br><span style="color:var(--bad)">Needs correction:</span><ul>'+o.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+ if(iso.length)h+=`<br>Every process needs at least one input and one output. Check: ${iso.join(', ')}.`;
+ const ms=Object.entries(mp);if(ms.length)h+='<br>Still missing flows:<ul>'+ms.map(([p,n])=>`<li>${nm(p)}: ${n} flow${n>1?'s':''}</li>`).join('')+'</ul>';
+ if(ok==key.length&&!o.length&&!miss.length)h='<b style="color:var(--ok)">Perfect! ✔</b> All '+key.length+' flows are correct and follow the DFD rules.';
+ fb(h,ok==key.length&&!o.length&&!miss.length?'ok':'bad');draw()}
+function mode_(m){mode=m;['move','flow','erase'].forEach(x=>$('#m-'+x).classList.toggle('on',x==m));
+ $('#help').textContent={move:'Move mode: drag shapes to rearrange them.',flow:'Flow mode: press on one shape and drag to another, then choose the data label.',erase:'Erase mode: tap a shape or an arrow to delete it.'}[m];draw()}
+['move','flow','erase'].forEach(m=>$('#m-'+m).onclick=()=>mode_(m));
+$('#chk').onclick=check;$('#cks').onclick=checkSec;$('#lv0').onclick=()=>setLv(0);$('#lv1').onclick=()=>setLv(1);$('#rst').onclick=()=>load(D.indexOf(cur));
+$('#rev').onclick=()=>{placed={};nodes.forEach(n=>placed[n.id]=slot(n.k));flows=key.map(f=>({...f,s:'ok'}));pal();draw();fb('Answer shown. Study each flow, then press Reset to try again.','')};
+D.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.n;b.onclick=()=>load(i);$('#tabs').append(b)});
+mode_('move');load(0);
+</script>
+</body>
+</html>
